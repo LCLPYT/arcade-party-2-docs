@@ -1,8 +1,10 @@
 # Kits
+
 Some minigames may want to provide different kits for players to play with.
 A kit is a predefined loadout a player can pick.
 
 ## Kit Handler
+
 All kit configuration is handled by the `KitHandler`.
 On creation, all available kits are registered to the kit handler:
 
@@ -21,12 +23,15 @@ a [Scheduler](/develop/developing-minigames/minigame-logic.md#scheduler-tasks) o
 
 Upon creation, the `KitHandler` has to be set up.
 Usually this should happen within the `prepare()` function of a minigame:
+
 ```kotlin
 override fun prepare() {
     kitHandler.setup()
 }
 ```
+
 This will:
+
 - initialize each kit
 - initialize player kit mapping
 - register and enable the kit chooser item
@@ -37,6 +42,7 @@ Depending on the minigame, the kit selection may be disabled after an initial ti
 ![Kit selector menu](./images/kit-selector.webp)
 
 ## Creating a kit
+
 Every kit has to implement the `Kit` interface:
 
 ```kotlin
@@ -54,6 +60,7 @@ interface Kit {
 ```
 
 Only two members are mandatory:
+
 - `id()` returns a stable, unique string key for the kit. It drives the kit's translation keys (see [Kit names, icons and descriptions](#kit-names-icons-and-descriptions)) and must be unique within the minigame.
 - `createItemStack(manager)` builds the item that represents the kit as an icon in the selector.
 
@@ -65,19 +72,21 @@ Rather than implement `Kit` directly, most kits extend one of the convenience ba
 - `SingleItemKit(handle, id, item, count)` extends `BaseKit` for the common case of a kit that is one item in the player's main slot. It implements `createItemStack`, `equip` (placing `count` of `item` in `options.mainItemSlot`), and `unequip` (clearing that slot). Override `configureItemStack(stack)` to add custom NBT or data components to the item
 
 ## The kit lifecycle
+
 A kit goes through three stages:
 
 - `init(options)` runs once for every registered kit, during `kitHandler.setup()`. Register your [hooks](/develop/developing-minigames/minigame-logic.md#hooks) and set up [scheduler](/develop/developing-minigames/minigame-logic.md#scheduler-tasks) tasks here, using the utilities on the `KitHandle` passed to the kit's constructor
 - `equip(player, options)` runs whenever a player selects the kit, giving them its items
 - `unequip(player, options)` runs whenever a player selects a different kit and the current kit has to be unequipped
 
-Changing a kit always unequips the old kit before equipping the new one, so the two are symmetric: whatever `equip` hands out, `unequip` should take back. 
+Changing a kit always unequips the old kit before equipping the new one, so the two are symmetric: whatever `equip` hands out, `unequip` should take back.
 Every participant is assigned the first registered kit as their default during setup, which also triggers an initial `equip`.
 
-Because `init` runs once but hooks fire for all players, a kit that needs per-player state keeps its own map. 
+Because `init` runs once but hooks fire for all players, a kit that needs per-player state keeps its own map.
 For example, `EnderPearlKit` tracks a refund task per thrown pearl in a `HashMap<UUID, TaskHandle>`.
 
 ## A complete example
+
 The `LeapKit` from Dragon Escape is a `SingleItemKit`.
 It gives the player an axe that launches them in the direction they are looking, with a limited number of uses and a cooldown.
 
@@ -91,18 +100,7 @@ private val COOLDOWN_TICKS = Ticks.seconds(3)
 class LeapKit(handle: KitHandle) : SingleItemKit(handle, ID, ITEM, USES) {
 
     override fun init(options: KitOptions) {
-        PlayerInteractionHooks.USE_ITEM.registerWith(handle.hooks) { player, _, hand ->
-            if (player !is ServerPlayer) return@registerWith InteractionResult.PASS
-
-            val stack = player.getItemInHand(hand)
-
-            if (stack.isOf(ITEM) && !player.cooldowns.isOnCooldown(stack)) {
-                useItem(player, stack)
-                return@registerWith InteractionResult.SUCCESS_SERVER
-            }
-
-            InteractionResult.PASS
-        }
+        setupOnUse(::useItem)
     }
 
     private fun useItem(player: ServerPlayer, stack: ItemStack) {
@@ -119,10 +117,11 @@ class LeapKit(handle: KitHandle) : SingleItemKit(handle, ID, ITEM, USES) {
 }
 ```
 
-By extending `SingleItemKit`, the kit only has to describe its behavior: `equip`/`unequip` are inherited, and the hook registered in `init` reacts to the item being used. 
+By extending `SingleItemKit`, the kit only has to describe its behavior: `equip`/`unequip` are inherited, and `setupOnUse` registers a hook that reacts to the item being used, respecting its cooldown and whether the player [may use items](#controlling-item-usage).
 
 ## Kit names, icons and descriptions
-A kit's display name and lore come from [translations](/develop/developing-minigames/translations.md), keyed off the kit's `id()`. 
+
+A kit's display name and lore come from [translations](/develop/developing-minigames/translations.md), keyed off the kit's `id()`.
 Using the [automatic key prefixing](/develop/developing-minigames/translations.md#automatic-key-prefixing) of your minigame, you provide these keys per kit:
 
 - `kit.<id>`: the kit's name, shown on the icon and in the "kit selected" chat message
@@ -139,14 +138,15 @@ For example, Dragon Escape's Leap kit defines:
 }
 ```
 
-The description and hint are optional: if a key is missing, that lore is simply omitted. 
+The description and hint are optional: if a key is missing, that lore is simply omitted.
 The icon shown in the selector is the item returned by the kit's `createItemStack`, which the handler decorates with the name and description automatically.
 
 The hint of a kit can be seen in the player inventory:
 ![Kit hint example](./images/kit-hint.webp)
 
 ## Controlling kit selection
-`kitHandler.setup()` gives every participant the selector item and lets them change kits right away. 
+
+`kitHandler.setup()` gives every participant the selector item and lets them change kits right away.
 From there, the minigame decides when selection is allowed, using methods on the `KitHandler`:
 
 - `enableKitChanger()` / `enableKitChanger(player)` give the selector item and allow changing kits, for all participants or a single player
@@ -173,12 +173,13 @@ override fun configureStartup(sequence: GameStartSequence) {
 
 override fun go() {
     kitHandler.disableKitChanger()
+    kitHandler.enableItemUsage()
 }
 ```
 
 `KitHandler.DEFAULT_TIMER_DURATION` is a shared default of 10 seconds.
 
-Selection does not have to be time-based. 
+Selection does not have to be time-based.
 Team games such as Paintball and Turf Wars let players re-pick a kit while inside their base, by toggling the changer as players enter and leave the area:
 
 ```kotlin
@@ -193,7 +194,36 @@ movementObserver.whenLeaving(base) { player ->
 
 If your minigame runs its own `USE_ITEM` hook that cancels item interactions, remember to let the selector through by checking `kitHandler.isKitSelector(stack)`.
 
+## Restricting item usage
+
+By default, the usage of items is disabled.
+The minigame should usually enable item usage in their `go()` function.
+
+Using a `KitHandler` instance, you can call:
+
+- `enableItemUsage()` / `enableItemUsage(player)` allow using kit items, for all participants or a single player
+- `disableItemUsage()` / `disableItemUsage(player)` disallow it again, e.g. once the game is over. This happens automatically for players who are eliminated through an elimination game instance
+- `mayUseItems(player)` checks whether a player may currently use kit items
+
+If you implement a kit that involves usable items, make sure to respect the item usage status with `KitHandle.mayUseItems(ServerPlayer)`.
+For comfort, you can also utilize these helpers e.g. in your kit `init()`:
+
+- `restrictItemUse()` prevents the player from using a kit item if they are not allowed to do so. Use it for items with vanilla behavior, such as ender pearls or bows
+- `setupOnUse { player, stack -> ... }` runs custom behavior when the kit item is used, but only if the player may use items and the item is not on cooldown
+
+Both work on the item of a `SingleItemKit` by default.
+For any other `BaseKit`, pass a predicate matching the kit's items:
+
+```kotlin
+override fun init(options: KitOptions) {
+    restrictItemUse { stack -> stack.isOf(Items.BOW) }
+}
+```
+
+If you register your own item hooks in a kit, make sure to check `handle.mayUseItems(player)` yourself.
+
 ## Querying the current kit
+
 The `KitHandler` exposes its `KitManager` as `kitHandler.manager`, which tracks each player's current kit:
 
 - `getKit(player)` returns the player's current kit (the default kit if none was chosen)
@@ -212,13 +242,14 @@ source.isOf(DamageTypes.ARROW)
 Inside a kit, the same check is available directly on the `KitHandle` as `handle.hasKitEquipped(player, this)`, which is how `EnderPearlKit`, for example, ignores events for players who are not currently holding it.
 
 ## Kit options
+
 `KitOptions` holds the inventory slots the handler works with:
 
 ```kotlin
 data class KitOptions(val mainItemSlot: Int, val kitSelectorSlot: Int)
 ```
 
-The default is `mainItemSlot = 0` (the first hotbar slot, where single-item kits place their item) and `kitSelectorSlot = 4` (the middle of the hotbar, where the selector item sits). 
+The default is `mainItemSlot = 0` (the first hotbar slot, where single-item kits place their item) and `kitSelectorSlot = 4` (the middle of the hotbar, where the selector item sits).
 To change them, call `modifyOptions` on the manager before `setup()`:
 
 ```kotlin
