@@ -179,6 +179,8 @@ override fun go() {
 
 `KitHandler.DEFAULT_TIMER_DURATION` is a shared default of 10 seconds.
 
+To learn how `configureStartup()` extends the time before the game starts, see [Preparation time](/develop/developing-minigames/preparation-time.md#example-kit-selection-time).
+
 Selection does not have to be time-based.
 Team games such as Paintball and Turf Wars let players re-pick a kit while inside their base, by toggling the changer as players enter and leave the area:
 

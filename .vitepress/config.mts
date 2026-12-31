@@ -7,6 +7,11 @@ export default defineConfig({
 
 	title: "Arcade Party 2 Documentation",
 	description: "Technical and player documentation about the workings of Arcade Party 2. The player documentation has information about the mini games and the technical documentation is intended for developers looking to contribute to Arcade Party 2.",
+
+  markdown: {
+    math: true,
+  },
+
 	themeConfig: {
 		// https://vitepress.dev/reference/default-theme-config
 		nav: [
@@ -49,12 +54,14 @@ export default defineConfig({
 								{ text: "Minigame factory", link: '/develop/developing-minigames/minigame-factory' },
 								{ text: "Minigame setup script", link: '/develop/developing-minigames/minigame-setup-script' },
 								{ text: "Minigame logic", link: '/develop/developing-minigames/minigame-logic' },
+								{ text: "Preparation time", link: '/develop/developing-minigames/preparation-time' },
 								{ text: "Data containers", link: '/develop/developing-minigames/data-containers' },
 								{ text: "Team minigames", link: '/develop/developing-minigames/team-minigames' },
 								{ text: "Using translations", link: '/develop/developing-minigames/translations' },
 								{ text: "Statistics", link: '/develop/developing-minigames/stats' },
 								{ text: "Boss bar timers", link: '/develop/developing-minigames/boss-bar-timers' },
                                 { text: "Kits", link: '/develop/developing-minigames/kits' },
+								{ text: "Player skins", link: '/develop/developing-minigames/skins' },
 								{ text: "Scoreboard API", link: '/develop/developing-minigames/scoreboard-api' },
 							]
 						},

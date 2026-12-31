@@ -97,6 +97,14 @@ the spectate-action.
 Fired when a player's display name is resolved. Return the name to show (return the unchanged
 `name` to leave it as-is).
 
+**`PlayerInfoProfileCallback.HOOK`**<br>
+`GameProfile modifyProfile(ServerPlayer player, GameProfile profile)`
+
+Fired when a player's profile is about to be sent to clients. Return the profile clients should see
+(return the unchanged `profile` to leave it as-is). The actual profile of the player is not changed.
+The profile id must not be changed. To change skins, use the
+[`SkinManager`](/develop/developing-minigames/skins.md) instead.
+
 **`DripLeafTiltCallback.HOOK`**<br>
 `boolean onTilt(Entity entity, BlockPos pos)`
 
