@@ -36,7 +36,7 @@ Subclasses must provide the scoring model through an abstract `data` property:
 protected abstract val data: DataContainer<Team, TeamRef>
 ```
 
-You can convert a `Team` into a `TeamRef` (the subject reference used by the data container) with the `createReference(team)` helper.
+You can convert a `Team` into a `TeamRef` (the subject reference used by the data container) with the `createTeamReference(team)` helper.
 
 Two lifecycle hooks may be overridden:
 ```kotlin

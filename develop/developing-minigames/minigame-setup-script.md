@@ -2,7 +2,7 @@
 
 There is a Python TUI script available that can generate the basic setup for new minigames.
 The script is functionally identical with the [manual minigame setup](/develop/developing-minigames/create-a-minigame.md), described in the last chapter.
-If you want to use it, you'll need the latest version of Python.
+If you want to use it, you'll need Python 3.11 or newer.
 
 Initially, you'll need to set up a virtual environment:
 ```bash
@@ -54,14 +54,18 @@ When the game uses maps, you may optionally scaffold a starter map. If you confi
 | **Map name**    | The display name of the map.                                                    |
 | **Map authors** | One or more authors of the map (multi-select from the configured contributors). |
 | **Map icon**    | A Minecraft item identifier used as the map's icon.                             |
-| **Spawn**       | The spawn position as `x, y, z` integer coordinates.                            |
+| **Spawn**       | The spawn position as `x, y, z` integer coordinates. Optional, leave empty if the spawn is defined using the [game-map-utils](https://github.com/LCLPYT/game-map-utils) map editor. |
 
-This creates the map entry under `run/assets/maps/ap2/<game_id>/` and registers `assets/maps` as a local map source in `run/config/ap2/config.json`.
-You still need to drop a `world.tar.xz` into the created versioned directory to provide the actual world data.
+This creates the map under `run/assets/release/maps/ap2/<game_id>/` and registers `assets/release/maps` as a local [asset repository](/develop/basics/terminology.md#assetrepository) in `run/config/ap2/maps.yml`.
+The map version and its Minecraft version requirement are taken from the `minecraft` version in `gradle/libs.versions.toml`.
+
+You still need to provide the actual world data as a `.tar.zstd` archive.
+The script prints the expected file path and a command to create the archive.
+Please read [this section](/develop/developing-minigames/create-a-minigame.md#map-save-file) for details on the archive content.
 
 ### Generated files
 The script creates a self-contained module directory at `src/minigames/<game_id>/`.
-The Kotlin sources live in that module under the package `work.lclpnet.ap2.game.<game_id>`.
+The Kotlin sources live in that module under the package `work.lclpnet.ap2.<game_id>`.
 The full structure within that director is:
 
 | Path (relative to `src/minigames/<game_id>/`)                                       | Purpose                                                                                                                  |
@@ -69,14 +73,15 @@ The full structure within that director is:
 | `build.gradle.kts`                                                                  | Gradle build configuration for the minigame module.                                                                      |
 | `src/main/resources/fabric.mod.json`                                                | Fabric mod metadata. Registers the minigame's `MiniGame` class as the `ap2:minigame` entrypoint so it gets discovered.   |
 | `src/main/resources/lang/en_us.json`                                                | English translations for the game's name and description.                                                                |
-| `src/main/kotlin/work/lclpnet/ap2/game/<game_id>/<Game>MiniGame.kt`                 | The `MiniGame` definition: id, type, author, icon, finale eligibility and the factory used to create game instances.     |
-| `src/main/kotlin/work/lclpnet/ap2/game/<game_id>/<Game>Instance.kt`                 | The game instance containing the actual gameplay logic. Implement `prepare()`/`go()` (map-based) or `start()` (mapless). |
-| `src/main/kotlin/work/lclpnet/ap2/game/<game_id>/<Game>Factory.kt` *(mapless only)* | A custom `MiniGameFactory` that generates a level (and a team manager for team games) and constructs the instance.       |
+| `src/main/kotlin/work/lclpnet/ap2/<game_id>/<Game>MiniGame.kt`                 | The `MiniGame` definition: id, type, author, icon, finale eligibility and the factory used to create game instances.     |
+| `src/main/kotlin/work/lclpnet/ap2/<game_id>/<Game>Instance.kt`                 | The game instance containing the actual gameplay logic. Implement `prepare()`/`go()` (map-based) or `start()` (mapless). |
+| `src/main/kotlin/work/lclpnet/ap2/<game_id>/<Game>Factory.kt` *(mapless only)* | A custom `MiniGameFactory` that generates a level (and a team manager for team games) and constructs the instance.       |
 
 In addition, the new module is appended to the `minigames` list in `settings.gradle`.
-If a starter map was created, the corresponding files are written under `run/assets/maps/ap2/<game_id>/`.
+If a starter map was created, the corresponding files are written under `run/assets/release/maps/ap2/<game_id>/`.
 
 After generation, refresh the Gradle project in your IDE to pick up the new module.
+If you restrict the build to certain minigames in `dev.local.properties`, add the new minigame to `ap2.games` first.
 
 Your minigame source code should now look something like this:
 ![Minigame project structure](./images/minigame-structure.png)

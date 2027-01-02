@@ -38,17 +38,18 @@ nix develop
 
 This gives you a shell with JDK 25 and a Python virtual environment for the [helper scripts](/develop/developing-minigames/minigame-setup-script.md).
 
-If you use [nix-direnv](https://github.com/nix-community/nix-direnv), the bundled `.envrc` loads the shell automatically whenever you enter the project directory. Approve it once with:
+If you use [nix-direnv](https://github.com/nix-community/nix-direnv), the shell can be loaded automatically whenever you enter the project directory. Copy the bundled example config and approve it once with:
 
 ```bash
+cp .envrc.example .envrc
 direnv allow
 ```
 
 ## IntelliJ Setup
 Upon opening the project in IntelliJ for the first time, wait for the Gradle import to finish.
 
-Next, make sure that you use Java 21 as SDK inside `File > Project Structure > Project Settings > Project`.
-If you don't have Java 21 installed yet, IntelliJ can download it for you.
+Next, make sure that you use Java 25 as SDK inside `File > Project Structure > Project Settings > Project`.
+If you don't have Java 25 installed yet, IntelliJ can download it for you.
 When asked about the vendor, pretty much any vendor is fine, but Eclipse Temurin is a solid choice.
 
 ### Minecraft Development Plugin

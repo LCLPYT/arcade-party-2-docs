@@ -25,6 +25,12 @@ Second, create a minimal buildscript file `src/minigames/<your_minigame>/build.g
 plugins {
     alias(libs.plugins.kotlin.jvm)
 }
+
+val javaVersion = libs.versions.java.get().toInt()
+
+kotlin {
+    jvmToolchain(javaVersion)
+}
 ```
 
 This configures the new subproject to use Kotlin.
@@ -75,6 +81,7 @@ If you don't have a name constant yet, create one for yourself.
 You can either just hardcode your name as string, or use a reference (denoted with an `@` symbol followed by a key to look up in `configuration.json`).
 
 The icon is shown in the minigame voting screen, as well as in the admin minigame picker.
+Please note that colored and copper items are grouped in the `Items` class, e.g. `Items.WOOL.red()` or `Items.COPPER_DOOR.waxed().exposed()`.
 
 `canBeFinale()` determines if this game can be played as the final round of a party in case of a draw.
 Minigames returning true from this function are required to determine a definite ranking of players. I.e. only one player can win.
@@ -100,7 +107,7 @@ To register an entrypoint for the minigame, create one in `src/minigames/<your_m
   "authors": [
     "<your name>"
   ],
-  "license": "MIT",
+  "license": "AGPL-3.0",
   "environment": "server",
   "entrypoints": {
     "ap2:minigame": [
@@ -237,129 +244,116 @@ Minigame maps are managed using [Asset Repositories](/develop/basics/terminology
 By default, Arcade Party 2 defines a remote map repository.
 To create a new map, start by adding it to a local asset repository.
 
-To do that, create the folder `run/assets/maps` and add it to the maps source option in `run/config/ap2/config.json`:
-```json
-{
-  "maps_source": ["https://assets.lclpnet.work/release/maps/", "assets/maps"]
-}
+To do that, create the folder `run/assets/release/maps` and add it to the repositories in `run/config/ap2/maps.yml`:
+```yaml
+version: 1
+repositories:
+  - id: local
+    uri: assets/release/maps
+  - id: release
+    uri: https://assets.lclpnet.work/v1/assets/release/maps/
 ```
 
-Next, create the folder `run/assets/maps/ap2/<your_minigame>`.
-This folder will contain all the maps for your minigame, organized in a special structure.
+In the end, the files for your minigame should be structured like this:
+```
+run/assets/release/maps/ap2/<your_minigame>/
+├── asset.yml                  # versions of the map listing
+├── @1/
+│   └── index.yml              # map listing, version 1
+└── my_map/
+    ├── asset.yml              # versions of the map
+    └── @26.4.1.0/
+        ├── map.yml            # map properties
+        └── <your_minigame>_my_map-26.4.1.0.tar.zstd
+```
 
+#### Map listing
 When Arcade Party starts your game, it starts by looking up all the available maps for the game.
-This is handled by the `run/assets/maps/ap2/<your_minigame>/index.json` file.
-The basic structure should look like this:
+This is done using the listing asset `ap2/<your_minigame>`.
 
-```json
-
-{
-  "maps": [
-    {
-      "name": "My Map",
-      "icon": "minecraft:diamond",
-      "name-translated": {
-        "de_de": "Meine Map"
-      },
-      "authors": [
-        "@person.lclp"
-      ],
-      "variants": [
-        {
-          "path": "my_map/26.1",
-          "depends": {
-            "minecraft": ">=26.1"
-          }
-        }
-      ]
-    }
-  ]
-}
+Create `run/assets/release/maps/ap2/<your_minigame>/asset.yml` to define the first version of the listing:
+```yaml
+versions:
+  - id: 1
 ```
 
-This json file describes all available maps.
-Maps are defined using a JSON-object with name, icon, name translations, authors and using a *path* to the actual map files.
-
-This example uses the special `variants` property, which expands the given objects using the parent object as template.
-Internally, the given example would be expanded into the following:
-```json
-{
-  "maps": [
-    {
-      "path": "my_map/26.1",
-      "name": "My Map",
-      "icon": "minecraft:diamond",
-      "name-translated": {
-        "de_de": "Meine Map"
-      },
-      "authors": [
-        "@person.lclp"
-      ],
-      "depends": {
-        "minecraft": ">=26.1"
-      }
-    }
-  ]
-}
-```
-This is also a valid map definition, but it is recommended to use variants directly, because this makes it easier to add versioned map variants in the future.
-
-Technically, only the path is required, but the properties in the example are commonly used by Arcade Party 2.
-
-Next, create the folder pointed to by the `path` property: `run/assets/maps/ap2/<your_minigame>/my_map/26.1`.
-
-In that folder, the map manager will search for the `map.json` file, which contains map properties and identifies the actual Minecraft save file for the map file for the map.
-This is a minimal example of `run/assets/maps/ap2/<your_minigame>/my_map/26.1/map.json`:
-
-```json
-
-{
-  "source": "world.tar.xz",
-  "spawn": [0, 64, 0]
-}
+Next, create the actual listing in `run/assets/release/maps/ap2/<your_minigame>/@1/index.yml`:
+```yaml
+items:
+  - asset: ap2/<your_minigame>/my_map
+    properties:
+      name: My Map
+      name-translated:
+        de_de: Meine Map
+      icon: minecraft:diamond
+      authors: ["@person.lclp"]
 ```
 
-The `source` property points to the map save file.
+Every item refers to a map by its full asset path.
+Technically, only `asset` is required, but the properties in the example are commonly used by Arcade Party 2.
+
+#### Map versions
+Create `run/assets/release/maps/ap2/<your_minigame>/my_map/asset.yml` to define the available versions of the map:
+```yaml
+versions:
+  - id: 26.4.1.0
+    depends:
+      minecraft: ">=26.4.1"
+```
+
+By convention, the version id of a map is the Minecraft version it was made for, plus a fourth number.
+Increase the fourth number if you release a new version of the map for the same Minecraft version.
+
+The `depends` property defines which Minecraft versions the map version is compatible with.
+If there are multiple compatible versions, the highest one is used.
+
+#### Map properties
+Each version has its own directory, which is named after the version id with a leading `@`.
+In that directory, the `map.yml` file contains the map properties and identifies the actual Minecraft save file of the map.
+This is a minimal example of `run/assets/release/maps/ap2/<your_minigame>/my_map/@26.4.1.0/map.yml`:
+
+```yaml
+source: <your_minigame>_my_map-26.4.1.0.tar.zstd
+spawn: [0, 64, 0]
+```
+
+The `source` property is the name of the map save file, which is located in the same directory.
 The `spawn` property defines the default in-game position where players should be teleported when they are moved to that world.
+It can be omitted if the spawn is defined in the world itself, using the map editor of the [game-map-utils mod](https://github.com/LCLPYT/game-map-utils).
 
+#### Map save file
 Supported save formats include:
+- .tar.zstd files (recommended)
 - .tar.xz files
 - .tar.gz files
 - .tar files
 - .zip files
-- plain directory
 
-The content of the archive / directory should be the plain Minecraft dimension files, for example:
+Plain directories are not supported.
+
+The archive should contain the plain Minecraft dimension files, either directly or inside a single directory.
+For example, you can pack a dimension directory like this:
+```bash
+tar --zstd -cf <your_minigame>_my_map-26.4.1.0.tar.zstd -C <parent directory> <dimension directory>
 ```
-❯ tar tf run/assets/maps/ap2/spleef/arena/26.1/world.tar.xz
-./
-./data/
-./data/minecraft/
-./data/minecraft/weather.dat
-./data/minecraft/world_gen_settings.dat
-./data/minecraft/custom_boss_events.dat
-./data/minecraft/wandering_trader.dat
-./data/minecraft/scheduled_events.dat
-./data/minecraft/world_clocks.dat
-./data/minecraft/game_rules.dat
-./data/minecraft/raids.dat
-./data/minecraft/world_border.dat
-./level.dat
-./entities/
-./entities/r.-1.-1.mca
-./entities/r.-1.0.mca
-./entities/r.0.-1.mca
-./entities/r.0.0.mca
-./poi/
-./poi/r.-1.-1.mca
-./poi/r.-1.0.mca
-./poi/r.0.-1.mca
-./poi/r.0.0.mca
-./region/
-./region/r.-1.-1.mca
-./region/r.-1.0.mca
-./region/r.0.-1.mca
-./region/r.0.0.mca
+
+The content of the archive should look similar to this:
+```
+❯ tar tf <your_minigame>_my_map-26.4.1.0.tar.zstd
+my_map/
+my_map/data/
+my_map/data/minecraft/
+my_map/data/minecraft/weather.dat
+my_map/data/minecraft/world_gen_settings.dat
+my_map/data/minecraft/game_rules.dat
+my_map/data/minecraft/world_border.dat
+my_map/level.dat
+my_map/entities/
+my_map/entities/r.0.0.mca
+my_map/poi/
+my_map/poi/r.0.0.mca
+my_map/region/
+my_map/region/r.0.0.mca
 ```
 
 > **Please note**: since Minecraft 26.1, map archives need to contain kibu-world-api compatible dimensions.

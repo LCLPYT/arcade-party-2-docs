@@ -1,11 +1,13 @@
 # Terminology
 
 ## Arcade Party Mode
+
 An Arcade Party "mode" is the surrounding game logic beyond the scope of minigames.
 It acts sort of like a "shell" around the minigames.
 The mode decides when to start a minigame and receives the minigame results after they are completed.
 
 ### Default mode
+
 One example of an Arcade Party mode is the "default mode", which puts the players in a waiting lobby between minigames.
 Each time a minigame is completed, players are granted points depending on their placement:
 
@@ -17,6 +19,7 @@ Each time a minigame is completed, players are granted points depending on their
 | Ranked #4 or worse | no points      |
 
 ### Other modes
+
 At the time of writing, there exists only the "default" mode.
 
 However, there are plans to create alternative modes, such as a team mode, where players compete in overall teams.
@@ -26,6 +29,7 @@ In between the dice-throws, minigames are played.
 Depending on the player placement in the minigames, dice with higher values are given to the players for the next round.
 
 ## Minigames
+
 A minigame is a self-contained game that can be started by the current Arcade Party mode.
 Minigames are always played in a separate world / dimension.
 Most minigames have a fixed set of predefined maps, that the minigame can be played on.
@@ -35,49 +39,59 @@ In theory, minigames can have arbitrary logic an can be arbitrarily long.
 The only requirement is that the game completes on some condition, giving participating players a ranking afterward.
 
 ## Maps / Game Maps
+
 Maps are pre-built Minecraft worlds that a minigame is played on.
 They are also sometimes referred to as "game maps".
 
 Maps are stored in an [AssetRepository](#assetrepository).
 
 ## AssetRepository
-An asset repository is an abstraction for storing and retrieving arbitrary assets in a file-system-like manner.
-It is provided by the [mg-api](https://github.com/LCLPYT/mg-lobby) framework.
-Assets may be retrieved or listed by an `AssetPath`.
 
-The system is designed so that assets can be organized using a plain file system, with no extra config or registry.
-Access to asset repositories is implemented for arbitrary URIs.
-That means that assets may be retrieved using local file system URIs, as well as remote URIs over HTTP, for example.
+An asset repository is a plain file tree that stores versioned assets, which can be accessed from the local file system or over HTTP.
+It is provided by the [gaco](https://github.com/LCLPYT/gaco) library.
+The full format is described in the [asset repository specification](https://github.com/LCLPYT/gaco/blob/26.4/gaco-asset-repo/docs/asset-repo.md).
 
-Multiple asset repositories may also be composed in order to source assets from multiple locations.
+The most important concepts are:
 
-In addition, caching is implemented for remote repositories, so that subsequent requests to the same assets are fast.
+- **Assets** are identified by their path within the repository, e.g. `ap2/spleef/arena`
+- **Versions** of an asset are defined in its `asset.yml` file and can have constraints, e.g. on the Minecraft version.
+  The files of a version are stored in a subdirectory starting with `@`, e.g. `ap2/spleef/arena/@26.1.0.0/`.
+  The highest version with matching constraints is used
+- **Listings** are special assets that refer to other assets using an `index.yml` file
+  For example, the listing `ap2/spleef` defines which maps are available for Spleef
+
+Multiple repositories can be used at the same time.
+Listings from all repositories are merged.
+If multiple repositories provide the same asset, the highest matching version is used.
+
+Files from remote repositories are cached, so that subsequent requests to the same assets are fast.
 
 Asset repositories are used for the following features in arcade-party-2:
-- minigame maps
-- note block songs
 
-In arcade-party-2, asset repository sources can be configured in `run/config/ap2/config.json`.
-Sources appearing first are preferred, while later sources are used as fallbacks if the repositories before didn't contain the assets.
-For local development, the config may be adjusted to look like this:
-```json
-{
-  "songs_source": ["https://assets.lclpnet.work/release/songs/", "assets/songs"],
-  "maps_source": ["https://assets.lclpnet.work/release/maps/", "assets/maps"]
-}
+- minigame maps, configured in `run/config/ap2/maps.yml`
+- note block songs, configured in `run/config/ap2/songs.yml`
+
+The config files are created with default values when the server is started for the first time.
+For local development, `run/config/ap2/maps.yml` may be adjusted to look like this:
+
+```yaml
+version: 1
+repositories:
+  - id: local
+    uri: assets/release/maps
+  - id: release
+    uri: https://assets.lclpnet.work/v1/assets/release/maps/
 ```
 
-The repository at `assets.lclpnet.work` is currently only available for some manually selected people.
-If you want to get access, please directly contact LCLP.
+Local paths are relative to the `run` directory.
+If multiple repositories provide the same version of an asset, the repository defined first is preferred.
+`songs.yml` has the same format.
 
-> **Note:** In the future, the asset repository on lclpnet.work will be opened for anyone.
-> It may be however, that not all maps will be available to the public.
-> At least one map will be available for each minigame though.
-
-For local development, create the directory `run/assets/maps` to add maps.
+For local development, create the directory `run/assets/release/maps` to add maps.
 If you want to get your minigame merged, please be sure to include required assets for the minigame in order to get them upstreamed.
 
 ## MapSchema
+
 Minigames can opt-into using a `MapSchema` for the maps of the game.
 A map schema is just a data class that defines some properties that the map must define.
 
@@ -91,3 +105,4 @@ You can then fill out the required properties using the map editor.
 When exporting the map using the included export tool of the map editor, the map schema JSON file will be exported along with the map.
 
 This system allows for visualization of some positional map properties and is generally more user-friendly than regular map properties.
+
